@@ -51,7 +51,8 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -eu
-          if [ "$REF_TYPE" = tag ]; then tag=$REF_NAME; else tag=${INPUT_VERSION:-v0.1.0}; fi
+          nimble=$(sed -n 's/^version = "\(.*\)"/\1/p' client/lossmon_client.nimble)
+          if [ "$REF_TYPE" = tag ]; then tag=$REF_NAME; else tag=${INPUT_VERSION:-v$nimble}; fi
           case "$tag" in
             v[0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "not a version tag: $tag" >&2; exit 1 ;;
@@ -60,7 +61,6 @@ jobs:
           if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
             echo "not a semantic version: $version" >&2; exit 1
           fi
-          nimble=$(sed -n 's/^version = "\(.*\)"/\1/p' client/lossmon_client.nimble)
           conf=$(sed -n 's/^ *AppVersion\* = "\(.*\)"/\1/p' client/src/conf.nim)
           if [ "$nimble" != "$version" ] || [ "$conf" != "$version" ]; then
             echo "client version mismatch: tag $version, nimble $nimble, conf.nim $conf" >&2; exit 1
