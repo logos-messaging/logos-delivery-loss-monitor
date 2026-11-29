@@ -77,7 +77,7 @@ The client id and node state live in the `lossmon-client_data` volume and surviv
 
 ## Build
 
-Logos Delivery `v0.39.2` is a Nimble dependency (`lossmon_client.nimble`), locked in `nimble.lock` to the dependency set that release was tested with. There are no submodules.
+Logos Delivery master at `686d3b78` (after `v0.41.0`) is a Nimble dependency (`lossmon_client.nimble`), locked in `nimble.lock` to the dependency set that commit was tested with. There are no submodules.
 
 ```
 make -C client lossmon-client     # build/lossmon-client
@@ -85,7 +85,7 @@ make -C client test               # unit tests
 docker build --platform linux/amd64 --target prod client
 ```
 
-`make` installs Nimble `0.26.0` (checksum-verified) under `~/.local`, fetches the dependencies into `nimbledeps/`, builds their C libraries, then builds `librln` from a pinned zerokit commit with `cargo` (a Rust toolchain is required). Set `LOG_LEVEL=INFO` to build with the node's info logging. On hosts where Nimble's prebuilt Nim does not match the CPU (arm64 Linux), point `LOSSMON_NIM` at a native Nim `2.2.6`. The image builds for `linux/amd64` only; pass `--platform linux/amd64` on arm64 hosts.
+`make` installs Nimble `0.26.0` (checksum-verified) under `~/.local`, fetches the dependencies into `nimbledeps/`, builds their C libraries, then builds `librln` from a pinned zerokit commit with `cargo` (a Rust toolchain is required). Set `LOG_LEVEL=INFO` to build with the node's info logging. On hosts where Nimble's prebuilt Nim does not match the CPU (arm64 Linux), point `LOSSMON_NIM` at a native Nim `2.2.12`. The image builds for `linux/amd64` only; pass `--platform linux/amd64` on arm64 hosts.
 
 To bump Logos Delivery, change the commit in `lossmon_client.nimble`, copy the revisions of the packages in that release's `nimble.lock` into the pins, run `nimble lock` and compare the result with the release's lock.
 

@@ -8,14 +8,15 @@ unexport NIMBLE_DIR
 
 NIM_VERSION := $(shell sed -n 's/^requires "nim == \([0-9.]*\)".*/\1/p' lossmon_client.nimble)
 LOSSMON_NIM ?= $(firstword $(shell ls -d $(CURDIR)/nimbledeps/pkgs2/nim-$(NIM_VERSION)-*/bin/nim 2>/dev/null))
-LD_VERSION ?= v$(shell ls -d nimbledeps/pkgs2/logos_delivery-* 2>/dev/null | sed 's/.*logos_delivery-\([0-9.]*\)-.*/\1/')
+LD_COMMIT := $(shell sed -n 's/.*logos-delivery\#\([0-9a-f]\{8\}\).*/\1/p' lossmon_client.nimble)
+LD_VERSION ?= v$(shell ls -d nimbledeps/pkgs2/logos_delivery-* 2>/dev/null | sed 's/.*logos_delivery-\([0-9.]*\)-.*/\1/')-$(LD_COMMIT)
 RLN_FILE := $(CURDIR)/build/librln_$(RLN_VERSION).a
 LOG_LEVEL ?= NOTICE
 LINK_FLAGS ?=
-NIM_TEST_FLAGS := --mm:refc --hints:off --verbosity:0
+NIM_TEST_FLAGS := --mm:orc --hints:off --verbosity:0
 DEPS_STAMP := nimbledeps/.nimble-setup
 
-NIM_FLAGS = --mm:refc -d:release -d:chronicles_log_level=$(LOG_LEVEL) \
+NIM_FLAGS = --mm:orc -d:release -d:chronicles_log_level=$(LOG_LEVEL) \
 	-d:libp2p_mix_experimental_exit_is_dest -d:libp2p_quic_support \
 	-d:git_version=$(LD_VERSION) -d:lossmon_ld_version=$(LD_VERSION) \
 	--passL:$(RLN_FILE) --passL:-lm $(LINK_FLAGS)

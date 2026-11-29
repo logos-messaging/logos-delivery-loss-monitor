@@ -31,7 +31,6 @@ type
     topic*: string
     outcome*: string
     error*: string
-    queued*: bool
 
     source*: string
     msgTsMs*: int64
@@ -55,7 +54,6 @@ func toJson*(r: Record): JsonNode =
     result["topic"] = %r.topic
     result["outcome"] = %r.outcome
     result["error"] = %r.error
-    result["queued"] = %r.queued
   of RecordKind.Receive:
     result["probe_id"] = %r.probeId
     result["hash"] = %r.hash

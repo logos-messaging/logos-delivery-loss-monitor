@@ -33,8 +33,8 @@ proc newPublisher*(
     topics: seq[string],
     ratePerTopic: float,
     payloadBytes: int,
-    sendQueueCapacity: int,
-    maxParkedAgeSec: int64,
+    pendingCapacity: int,
+    deliveryWindowSec: int64,
     onOwnProbe: OwnProbeHook,
 ): Publisher =
   Publisher(
@@ -44,7 +44,7 @@ proc newPublisher*(
     topics: topics,
     ratePerTopic: ratePerTopic,
     payloadBytes: payloadBytes,
-    pending: PendingSends.init(sendQueueCapacity, maxParkedAgeSec),
+    pending: PendingSends.init(pendingCapacity, deliveryWindowSec),
     onOwnProbe: onOwnProbe,
   )
 
@@ -59,44 +59,34 @@ proc emit(p: Publisher, o: Outcome) =
       topic: o.topic,
       outcome: o.outcome,
       error: o.error,
-      queued: o.queued,
     )
   )
 
-proc onSendEvent(
-    p: Publisher, requestId: RequestId, kind: PendingEventKind, hash, error: string
-) =
-  let settled = p.pending.onEvent(
-    $requestId, SendEvent(kind: kind, hash: hash, error: error, atMs: nowMs())
-  )
+proc onSendEvent(p: Publisher, hash: string, kind: PendingEventKind, error = "") =
+  let settled =
+    p.pending.onEvent(hash, SendEvent(kind: kind, error: error, atMs: nowMs()))
   if settled.isSome():
     p.emit(settled.get())
 
 proc listen*(p: Publisher): Result[void, string] =
   ## Subscribes to the node's send events.
   let ctx = p.client.brokerCtx
-  discard MessageQueuedEvent.listen(
-    ctx,
-    proc(e: MessageQueuedEvent) {.async: (raises: []).} =
-      p.onSendEvent(e.requestId, PendingEventKind.Queued, e.messageHash, ""),
-  ).valueOr:
-    return err("cannot listen for MessageQueuedEvent: " & error)
   discard MessagePropagatedEvent.listen(
     ctx,
     proc(e: MessagePropagatedEvent) {.async: (raises: []).} =
-      p.onSendEvent(e.requestId, PendingEventKind.Propagated, e.messageHash, ""),
+      p.onSendEvent(e.messageHash, PendingEventKind.Propagated),
   ).valueOr:
     return err("cannot listen for MessagePropagatedEvent: " & error)
   discard MessageSentEvent.listen(
     ctx,
     proc(e: MessageSentEvent) {.async: (raises: []).} =
-      p.onSendEvent(e.requestId, PendingEventKind.Sent, e.messageHash, ""),
+      p.onSendEvent(e.messageHash, PendingEventKind.Sent),
   ).valueOr:
     return err("cannot listen for MessageSentEvent: " & error)
   discard MessageErrorEvent.listen(
     ctx,
     proc(e: MessageErrorEvent) {.async: (raises: []).} =
-      p.onSendEvent(e.requestId, PendingEventKind.Failed, e.messageHash, e.error),
+      p.onSendEvent(e.messageHash, PendingEventKind.Failed, e.error),
   ).valueOr:
     return err("cannot listen for MessageErrorEvent: " & error)
   ok()
@@ -114,26 +104,19 @@ proc publishOne(p: Publisher, topic: string) {.async: (raises: [CancelledError])
     inc p.state.counters.missedTicks
     return
   let sendAtMs = nowMs()
-  let sent =
-    try:
-      await p.client.send(
-        MessageEnvelope.init(topic, payload, ephemeral = p.session.cfg.ephemeral)
-      )
-    except CancelledError as e:
-      raise e
-    except CatchableError as e:
-      Result[RequestId, string].err(e.msg)
-  let requestId = sent.valueOr:
-    warn "send refused", reason = error
+  let hash = (
+    await p.client.send(
+      MessageEnvelope.init(topic, payload, ephemeral = p.session.cfg.ephemeral)
+    )
+  ).valueOr:
+    warn "send refused", reason = $error
     inc p.state.counters.missedTicks
     return
   let idHex = probeId.toHex0x()
   p.onOwnProbe(idHex, sendAtMs)
-  let settled = p.pending.register(
-    $requestId, PendingSend(probeId: idHex, topic: topic, sendAtMs: sendAtMs)
+  p.pending.register(
+    hash.to0xHex(), PendingSend(probeId: idHex, topic: topic, sendAtMs: sendAtMs)
   )
-  if settled.isSome():
-    p.emit(settled.get())
 
 proc runTopic(
     p: Publisher, topic: string, phase: Duration
@@ -152,10 +135,8 @@ proc runTopic(
 proc runSweeper(p: Publisher) {.async: (raises: [CancelledError]).} =
   while not isRequested():
     await sleepAsync(SweepInterval)
-    let swept = p.pending.sweep(nowMs())
-    for o in swept.timeouts:
+    for o in p.pending.sweep(nowMs()):
       p.emit(o)
-    p.state.counters.missedTicks += int64(swept.unreported)
 
 proc hasPending*(p: Publisher): bool =
   p.pending.len > 0

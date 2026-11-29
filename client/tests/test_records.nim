@@ -40,7 +40,6 @@ suite "record json":
       hash: "0x" & "cd".repeat(32),
       topic: "/t",
       outcome: "propagated",
-      queued: true,
     ).toJson()
     check j["type"].getStr() == "publish"
     check j["send_at_ms"].getInt() == 1900
@@ -48,7 +47,6 @@ suite "record json":
     check j["hash"].getStr().len == 66
     check j["outcome"].getStr() == "propagated"
     check j["error"].getStr() == ""
-    check j["queued"].getBool()
     check not j.hasKey("source")
 
   test "a receive record":

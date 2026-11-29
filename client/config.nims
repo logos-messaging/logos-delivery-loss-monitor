@@ -25,6 +25,7 @@ switch("define", "disableMarchNative")
 
 --threads:on
 --opt:speed
+--deepcopy:on
 --excessiveStackTrace:on
 --define:metrics
 --define:nimTypeNames
