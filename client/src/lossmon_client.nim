@@ -17,8 +17,9 @@ logScope:
 
 const
   ldVersion {.strdefine: "lossmon_ld_version".} = "unknown"
-  SendQueueCapacity = 1000'u
-  MaxParkedAgeSec = 1800'u
+  PendingCapacity = 1000
+  DeliveryWindowSec = 15'i64
+    ## The node fails a send that did not propagate within this time.
   ShutdownPoll = 100.milliseconds
   DrainTimeout = 5.seconds
 
@@ -50,8 +51,6 @@ func nodeOverrides(c: LossmonConf): MessagingClientConf =
     anonymityLevel: Opt.some(anonymity(c.anonymityLevel)),
     reliabilityEnabled: Opt.some(c.reliability),
     localStoragePath: Opt.some(c.dataDir),
-    sendQueueCapacity: Opt.some(SendQueueCapacity),
-    maxParkedAgeSec: Opt.some(MaxParkedAgeSec),
   )
   if c.tcpPort > 0:
     result.p2pTcpPort = Opt.some(Port(c.tcpPort))
@@ -170,8 +169,8 @@ proc run(c: LossmonConf) {.async: (raises: [CancelledError]).} =
       topics,
       c.rate,
       c.payloadBytes,
-      int(SendQueueCapacity),
-      int64(MaxParkedAgeSec),
+      PendingCapacity,
+      DeliveryWindowSec,
       hook,
     )
     pub.listen().isOkOr:
