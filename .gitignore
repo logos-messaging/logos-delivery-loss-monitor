@@ -1,4 +1,4 @@
 client/build/
 client/nimcache/
-deploy/.env
+*.env
 deploy/secrets/
